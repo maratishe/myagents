@@ -1,0 +1,42 @@
+name: Claude PR Review
+
+on:
+  pull_request_target:
+    types: [opened]
+
+jobs:
+  pr_review:
+    runs-on: ubuntu-latest
+
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      PAT: ${{ secrets.PAT }}
+      PROMPT_FILE: "pr_review_prompt.txt"
+      SCRIPT_GIST_URL: ${{ vars.SCRIPT_GIST_URL }}
+      PROMPT_GIST_URL: ${{ vars.PROMPT_GIST_URL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20
+
+      - name: Download script and prompt from gists
+        run: |
+          curl -L ${{ env.SCRIPT_GIST_URL }} -o pr_review_claude.js
+          curl -L ${{ env.PROMPT_GIST_URL }} -o ${{ env.PROMPT_FILE }}
+          ls -la
+
+      - name: Install dependencies
+        run: npm install @anthropic-ai/sdk axios
+
+      - name: Run PR Review Script
+        run: |
+          node pr_review_claude.js \
+            "${{ github.event.pull_request.number }}" \
+            "${{ github.repository }}" \
+            "${{ github.event.pull_request.title }}" \
+            "${{ github.event.pull_request.body }}"

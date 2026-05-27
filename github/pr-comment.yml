@@ -1,0 +1,49 @@
+name: PR Comment Handler
+
+on:
+  issue_comment:
+    types: [created]
+
+jobs:
+  process_pr_comment:
+    # Only run on PR comments with /more command
+    if: |
+      github.event.issue.pull_request && 
+      startsWith(github.event.comment.body, '/more')
+    
+    runs-on: ubuntu-latest
+
+    env:
+      PAT: ${{ secrets.PAT }}
+      OPENAI_KEY: ${{ secrets.OPENAI_KEY }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      SIMILARITY_SCRIPT_URL: ${{ vars.SIMILARITY_SCRIPT_URL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install axios openai sqlite3 sqlite
+
+      - name: Process /more command
+        run: |
+          echo "Processing /more command for PR #${{ github.event.issue.number }}"
+          
+          # Download the similarity search script
+          curl -L ${{ env.SIMILARITY_SCRIPT_URL }} -o pr_comment.js
+          
+          # Download vectorstore from S3
+          echo "Downloading vectorstore from S3..."
+          aws s3 cp s3://${{ vars.S3_BUCKET }}/vectorstore.db ./vectorstore.db --region ${{ vars.AWS_REGION }}
+          
+          # Run similarity search
+          node pr_comment.js \
+            "${{ github.event.issue.number }}" \
+            "${{ github.repository }}"

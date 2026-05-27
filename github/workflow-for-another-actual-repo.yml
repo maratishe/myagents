@@ -1,0 +1,151 @@
+name: PR Index & Similarity
+
+on:
+  pull_request:
+    #types: [opened, synchronize, reopened]
+    types: [opened]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  pull-requests: write
+
+env:
+  S3_BUCKET: ${{ vars.S3_BUCKET }}
+  S3_DB_KEY: own.db
+  EMBEDDING_MODEL: text-embedding-3-large
+  REPORT_JSON: report.json
+  DB_PATH: own.db
+  TOPK: "3"
+  CHUNK_TOKENS: "1600"
+  CHUNK_OVERLAP: "160"
+  
+  AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+  AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+  AWS_REGION: ${{ vars.AWS_REGION }}
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: pr-${{ github.event.pull_request.number }}
+      cancel-in-progress: false
+    steps:
+      - name: Checkout current repo
+        uses: actions/checkout@v4
+
+      - name: Set PR context
+        id: ctx
+        run: |
+          echo "REPO=${GITHUB_REPOSITORY}" >> $GITHUB_ENV
+          echo "PR_NUMBER=${{ github.event.pull_request.number }}" >> $GITHUB_ENV
+          echo "BASE_SHA=${{ github.event.pull_request.base.sha }}" >> $GITHUB_ENV
+          echo "HEAD_SHA=${{ github.event.pull_request.head.sha }}" >> $GITHUB_ENV
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      # Using static AWS keys (your constraint) via official action
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${AWS_ACCESS_KEY_ID}
+          aws-secret-access-key: ${AWS_SECRET_ACCESS_KEY}
+          aws-region: ${AWS_REGION}
+
+      - name: Download DB from S3 (if exists)
+        continue-on-error: true
+        run: |
+          aws s3 cp "s3://${S3_BUCKET}/${S3_DB_KEY}" "${DB_PATH}" || true
+          if [ ! -f "${DB_PATH}" ]; then
+            echo "No DB found in S3; will create fresh."
+          fi
+
+      - name: Install indexer deps
+        working-directory: indexer
+        run: npm install
+
+      - name: Run indexer (build report + update DB)
+        working-directory: indexer
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_PAT }}   # your PAT
+          REPO: ${{ env.REPO }}
+          PR_NUMBER: ${{ env.PR_NUMBER }}
+          BASE_SHA: ${{ env.BASE_SHA }}
+          HEAD_SHA: ${{ env.HEAD_SHA }}
+          DB_PATH: ${{ github.workspace }}/$DB_PATH
+          REPORT_JSON: ${{ github.workspace }}/$REPORT_JSON
+          EMBEDDING_MODEL: ${{ env.EMBEDDING_MODEL }}
+          TOPK: ${{ env.TOPK }}
+          CHUNK_TOKENS: ${{ env.CHUNK_TOKENS }}
+          CHUNK_OVERLAP: ${{ env.CHUNK_OVERLAP }}
+          SUMMARY_MODEL: gpt-4.1-mini
+        run: node indexer.js
+
+      - name: Post/Update PR Comment A (Summary)
+        uses: actions/github-script@v7
+        env:
+          REPORT_JSON: ${{ env.REPORT_JSON }}
+        with:
+          script: |
+            const fs = require('fs');
+            const p = process.env.REPORT_JSON;
+            const data = JSON.parse(fs.readFileSync(p,'utf8'));
+            const body = `<!-- vecbot:summary -->\n\n${data.summary.text}\n\n**Files touched:** ${data.summary.stats.files}\n**Chunks embedded:** ${data.summary.stats.chunks}\n**Estimated tokens:** ${data.summary.stats.tokens}\n`;
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 });
+            const existing = comments.find(c => c.body && c.body.includes('<!-- vecbot:summary -->'));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Post/Update PR Comment B (Similar Past Changes)
+        uses: actions/github-script@v7
+        env:
+          REPORT_JSON: ${{ env.REPORT_JSON }}
+        with:
+          script: |
+            const fs = require('fs');
+            const p = process.env.REPORT_JSON;
+            const data = JSON.parse(fs.readFileSync(p,'utf8'));
+            let body = `<!-- vecbot:history -->\n\n## 🧭 Similar Past Changes\n`;
+            for (const file of data.similarity.files) {
+              body += `\n**${file.path}**\n`;
+              if (!file.matches || file.matches.length === 0) {
+                body += `- _No close historical matches._\n`;
+                continue;
+              }
+              for (const m of file.matches) {
+                body += `- (${Number(m.score).toFixed(3)}) [${m.link_text}](${m.link}) — ${m.rationale}\n`;
+              }
+            }
+            const { owner, repo } = context.repo;
+            const issue_number = context.issue.number;
+            const { data: comments } = await github.rest.issues.listComments({ owner, repo, issue_number, per_page: 100 });
+            const existing = comments.find(c => c.body && c.body.includes('<!-- vecbot:history -->'));
+            if (existing) {
+              await github.rest.issues.updateComment({ owner, repo, comment_id: existing.id, body });
+            } else {
+              await github.rest.issues.createComment({ owner, repo, issue_number, body });
+            }
+
+      - name: Validate DB
+        run: |
+          sqlite3 "${DB_PATH}" "PRAGMA integrity_check;" | grep -q ok
+
+      - name: Upload DB to S3
+        run: |
+          aws s3 cp "${DB_PATH}" "s3://${S3_BUCKET}/${S3_DB_KEY}" --only-show-errors
+
+      - name: Job summary
+        run: |
+          echo "DB path: s3://${S3_BUCKET}/${S3_DB_KEY}" >> $GITHUB_STEP_SUMMARY
+          ls -lh "${DB_PATH}" >> $GITHUB_STEP_SUMMARY
+          echo "Report:" >> $GITHUB_STEP_SUMMARY
+          cat "${REPORT_JSON}" >> $GITHUB_STEP_SUMMARY

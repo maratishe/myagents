@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"> 
+    <meta http-equiv="Pragma" content="no-cache"> 
+    <meta http-equiv="Expires" content="0">
+    <title>Audio Stream Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .player { margin: 30px 0; }
+        .controls { margin: 20px 0; }
+        button { padding: 8px 16px; margin-right: 10px; }
+        .status { margin-top: 20px; padding: 10px; background-color: #f0f0f0; border-radius: 4px; }
+        #performanceLog { width: 100%; height: 300px; margin-top: 20px; font-family: monospace; }
+        #audioUrl { margin-bottom: 10px; font-family: monospace; word-break: break-all; }
+    </style>
+</head>
+<body>
+    <h1>Audio Stream Test</h1>
+    
+    <div class="player">
+        <h2>Audio Player</h2>
+        <div id="audioUrl"></div>
+        <audio style="width:100%;" id="audioPlayer" controls preload="none">
+            Your browser does not support the audio element.
+        </audio>
+    </div>
+    
+    <textarea id="performanceLog" readonly></textarea>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const audioPlayer = document.getElementById('audioPlayer');
+            const performanceLog = document.getElementById('performanceLog');
+            const audioUrlDisplay = document.getElementById('audioUrl');
+            
+            // Define the URL as a variable
+            const audioUrl = "";
+            
+            // Display the URL above the player
+            audioUrlDisplay.textContent = `Source URL: ${audioUrl}`;
+            
+            // Set the audio source using the variable
+            const sourceElement = document.createElement('source');
+            sourceElement.src = audioUrl;
+            sourceElement.type = 'audio/mpeg';
+            audioPlayer.appendChild(sourceElement);
+            
+            let playStartTime = 0;
+            let seekStartTime = 0;
+            let seekFromTime = 0;
+            let playPending = false;
+            let seekPending = false;
+            
+            // Function to log performance data
+            function logPerformance(message) {
+                performanceLog.value += message + '\n';
+                performanceLog.scrollTop = performanceLog.scrollHeight; // Auto-scroll to bottom
+            }
+            
+            // Event listeners for play metrics
+            audioPlayer.addEventListener('play', function() {
+                // When play button is pressed
+                playStartTime = performance.now();
+                playPending = true;
+            });
+            
+            audioPlayer.addEventListener('playing', function() {
+                // When playback actually starts
+                if (playPending) {
+                    const playbackDelay = performance.now() - playStartTime;
+                    logPerformance(`start,${Math.round(playbackDelay)}ms`);
+                    playPending = false;
+                }
+            });
+            
+            // Event listeners for seek metrics
+            audioPlayer.addEventListener('seeking', function() {
+                // When seeking starts
+                seekStartTime = performance.now();
+                seekFromTime = audioPlayer.currentTime;
+                seekPending = true;
+            });
+            
+            audioPlayer.addEventListener('seeked', function() {
+                // When seeking completes
+                if (seekPending) {
+                    const seekDelay = performance.now() - seekStartTime;
+                    logPerformance(`seek,${Math.round(seekDelay)}ms,from ${seekFromTime.toFixed(2)}s,to ${audioPlayer.currentTime.toFixed(2)}s`);
+                    seekPending = false;
+                }
+            });
+            
+            // Additional check for initial playback progress
+            let progressCheckInterval;
+            audioPlayer.addEventListener('play', function() {
+                if (audioPlayer.currentTime < 0.1) { // Near the beginning
+                    const startTime = performance.now();
+                    clearInterval(progressCheckInterval);
+                    
+                    progressCheckInterval = setInterval(() => {
+                        if (audioPlayer.currentTime >= 1) {
+                            const timeToOneSecond = performance.now() - startTime;
+                            logPerformance(`progress-to-1s,${Math.round(timeToOneSecond)}ms`);
+                            clearInterval(progressCheckInterval);
+                        }
+                        
+                        if (audioPlayer.paused) {
+                            clearInterval(progressCheckInterval);
+                        }
+                    }, 50);
+                }
+            });
+        });
+    </script>
+</body>
+</html>

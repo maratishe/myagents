@@ -1,0 +1,30 @@
+# Secrets / local config — never commit real values.
+# The committed .env files in each subproject contain only dummy placeholders.
+# Use .env.local for real values (ignored below), or `export VAR=...` in your shell.
+.env.local
+**/.env.local
+*.env.local
+
+# Node / build artifacts
+node_modules/
+**/node_modules/
+node_modules.tbz
+**/node_modules.tbz
+
+# Local DBs and runtime files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+store.db
+own.db
+vectorstore.db
+report.json
+temp*
+prompt.json
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

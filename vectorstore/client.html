@@ -1,0 +1,549 @@
+GitHub/myagents/public/index.html
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vector Search WebSocket Client</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .container {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .card {
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input[type="text"], textarea, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            padding: 8px 16px;
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background-color: #45a049;
+        }
+        #log {
+            max-height: 300px;
+            overflow-y: auto;
+            background-color: #f9f9f9;
+            padding: 10px;
+            border-radius: 4px;
+        }
+        .log-entry {
+            margin-bottom: 8px;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 8px;
+        }
+        .success { color: #4CAF50; }
+        .error { color: #f44336; }
+        .info { color: #2196F3; }
+        pre {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        
+        .section-log {
+            max-height: 200px;
+            overflow-y: auto;
+            background-color: #f9f9f9;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 15px;
+        }
+
+        .log-header h3 {
+            margin: 0;
+            font-size: 16px;
+        }
+
+        .clear-btn {
+            padding: 4px 8px;
+            background-color: #f0f0f0;
+            color: #333;
+            border: 1px solid #ddd;
+        }
+
+        .clear-btn:hover {
+            background-color: #e0e0e0;
+        }
+
+        .mode-switch {
+            display: flex;
+            gap: 15px;
+            margin: 5px 0;
+        }
+        .mode-switch label {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+            font-weight: normal;
+            cursor: pointer;
+        }
+        .mode-indicator {
+            font-size: 0.8em;
+            color: #666;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <h1>Vector Search WebSocket Client</h1>
+    
+    <div class="container">
+        <div class="card">
+            <h2>Connection</h2>
+            <div class="form-group">
+                <label>Connection Mode:</label>
+                <div class="mode-switch">
+                    <label><input type="radio" name="connectionMode" value="http" checked> HTTP</label>
+                    <label><input type="radio" name="connectionMode" value="websocket"> WebSocket</label>
+                </div>
+            </div>
+            <div class="form-group">
+                <label for="authKey">Authentication Key:</label>
+                <input type="text" id="authKey" value="" placeholder="Enter your authentication key">
+            </div>
+            <div class="form-group">
+                <button id="connectBtn">Connect</button>
+                <button id="disconnectBtn" disabled>Disconnect</button>
+            </div>
+            <div>Status: <span id="connectionStatus">Disconnected</span></div>
+            <div class="form-group">
+                <div class="log-header">
+                    <h3>Connection Log</h3>
+                    <button class="clear-btn" data-target="connectionLog">Clear</button>
+                </div>
+                <div id="connectionLog" class="section-log"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Store Text <span class="mode-indicator">(HTTP req/resp)</span></h2>
+            <div class="form-group">
+                <label for="storeText">Text:</label>
+                <textarea id="storeText" rows="4" placeholder="Enter text to store"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="storeTags">Tags (optional):</label>
+                <input type="text" id="storeTags" placeholder="tag1,tag2,tag3">
+            </div>
+            <div class="form-group">
+                <label for="storeJson">JSON (optional):</label>
+                <textarea id="storeJson" rows="2" placeholder='{"key": "value"}'></textarea>
+            </div>
+            <div class="form-group">
+                <label>Embedding Provider:</label>
+                <select id="storeProvider">
+                    <option value="gemini">Gemini (default)</option>
+                    <option value="openai">OpenAI</option>
+                </select>
+            </div>
+            <button id="storeBtn" disabled>Store Text</button>
+            <div class="form-group">
+                <div class="log-header">
+                    <h3>Store Log</h3>
+                    <button class="clear-btn" data-target="storeLog">Clear</button>
+                </div>
+                <div id="storeLog" class="section-log"></div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Search Text <span class="mode-indicator">(HTTP req/resp)</span></h2>
+            <div class="form-group">
+                <label for="searchQuery">Query:</label>
+                <textarea id="searchQuery" rows="2" placeholder="Enter search question"></textarea>
+            </div>
+            <div class="form-group">
+                <label for="searchTags">Filter by Tags (optional):</label>
+                <input type="text" id="searchTags" placeholder="tag1">
+            </div>
+            <div class="form-group">
+                <label for="searchLimit">Results Limit:</label>
+                <input type="number" id="searchLimit" value="5" min="1" max="100">
+            </div>
+            <div class="form-group">
+                <label>Embedding Provider:</label>
+                <select id="searchProvider">
+                    <option value="gemini">Gemini (default)</option>
+                    <option value="openai">OpenAI</option>
+                </select>
+            </div>
+            <button id="searchBtn" disabled>Search</button>
+            <div class="form-group">
+                <div class="log-header">
+                    <h3>Search Log</h3>
+                    <button class="clear-btn" data-target="searchLog">Clear</button>
+                </div>
+                <div id="searchLog" class="section-log"></div>
+            </div>
+        </div>
+        
+    </div>
+
+    <script>
+        let ws = null;
+        let requestCounter = 0;
+        const host = 'ws://48.210.88.103:8003';
+        let source; 
+        let connectionMode = 'http';
+        const modeIndicators = document.querySelectorAll('.mode-indicator');
+        
+        // DOM elements
+        const connectBtn = document.getElementById('connectBtn');
+        const disconnectBtn = document.getElementById('disconnectBtn');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const authKeyInput = document.getElementById('authKey');
+        const storeBtn = document.getElementById('storeBtn');
+        const searchBtn = document.getElementById('searchBtn');
+
+        const connectionLogDiv = document.getElementById('connectionLog');
+        const storeLogDiv = document.getElementById('storeLog');
+        const searchLogDiv = document.getElementById('searchLog');
+
+        // Abstract store text function
+        function storeText(text, tags, jsonData, provider) {
+            if (!text) {
+                logToSection('store', 'Text is required', 'error');
+                return Promise.reject(new Error('Text is required'));
+            }
+            
+            if (connectionMode === 'websocket' && ws && ws.readyState === WebSocket.OPEN) {
+                // WebSocket implementation
+                const requestId = `store-${++requestCounter}`;
+                const message = JSON.stringify({
+                    type: 'store',
+                    text: text,
+                    tags: tags,
+                    json: jsonData,
+                    useOpenAI: provider === 'openai',
+                    requestId: requestId
+                });
+                
+                ws.send(message);
+                logToSection('store', 'Store request sent via WebSocket', 'info');
+                return Promise.resolve(); // WebSocket responses are handled by the message event listener
+            } else {
+                // HTTP implementation
+                const endpoint = `/${provider}/put`;
+                
+                logToSection('store', 'Sending HTTP request...', 'info');
+                return fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'auth-key': authKeyInput.value
+                    },
+                    body: JSON.stringify({
+                        text: text,
+                        tags: tags,
+                        json: jsonData
+                    })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    logToSection('store', `Text stored successfully (ID: ${data.id})`, 'success');
+                    logToSection('store', `Response: ${JSON.stringify(data, null, 2)}`, 'success');
+                    return data;
+                })
+                .catch(error => {
+                    logToSection('store', `Error: ${error.message}`, 'error');
+                    throw error;
+                });
+            }
+        }
+
+        // Abstract search text function
+        function searchText(query, tags, limit, provider) {
+            if (!query) {
+                logToSection('search', 'Query is required', 'error');
+                return Promise.reject(new Error('Query is required'));
+            }
+            
+            if (connectionMode === 'websocket' && ws && ws.readyState === WebSocket.OPEN) {
+                // WebSocket implementation
+                const requestId = `search-${++requestCounter}`;
+                const message = JSON.stringify({
+                    type: 'search',
+                    question: query,
+                    tags: tags || null,
+                    limit: limit || 5,
+                    useOpenAI: provider === 'openai',
+                    requestId: requestId
+                });
+                
+                ws.send(message);
+                logToSection('search', `Search request sent via WebSocket (ID: ${requestId})`, 'info');
+                return Promise.resolve(); // WebSocket responses are handled by the message event listener
+            } else {
+                // HTTP implementation
+                const endpoint = `/${provider}/get`;
+                
+                logToSection('search', 'Sending HTTP request...', 'info');
+                return fetch(endpoint, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'auth-key': authKeyInput.value
+                    },
+                    body: JSON.stringify({
+                        question: query,
+                        tags: tags || null,
+                        limit: parseInt(limit) || 5
+                    })
+                })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    return response.json();
+                })
+                .then(data => {
+                    logToSection('search', `Found ${data.length} results`, 'success');
+                    logToSection('search', `Response: ${JSON.stringify(data, null, 2)}`, 'success');
+                    return data;
+                })
+                .catch(error => {
+                    logToSection('search', `Error: ${error.message}`, 'error');
+                    throw error;
+                });
+            }
+        }
+
+        // Connect button click handler
+        connectBtn.addEventListener('click', () => {
+            try {
+                // Create WebSocket connection
+                ws = new WebSocket(host);
+                
+                logToSection('connection', 'Connecting...', 'info');
+                
+                // Connection opened
+                ws.addEventListener('open', (event) => {
+                    connectionStatus.textContent = 'Connected, authenticating...';
+                    logToSection('connection', 'WebSocket connection established', 'info');
+                    
+                    // Send authentication message
+                    ws.send(JSON.stringify({
+                        type: 'auth',
+                        key: authKeyInput.value
+                    }));
+                });
+                
+                // Listen for messages
+                ws.addEventListener('message', (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    // Always log to connection log
+                    logToSection('connection', 'Received: ' + event.data, 'info');
+                    
+                    // Special handling for auth messages
+                    if (data.type === 'auth') {
+                
+                        if (data.status === 'success') {
+                            connectionStatus.textContent = 'Authenticated';
+                            connectBtn.disabled = true;
+                            disconnectBtn.disabled = false;
+                            
+                            // Only enable WebSocket buttons if in WebSocket mode
+                            if (connectionMode === 'websocket') {
+                                storeBtn.disabled = false;
+                                searchBtn.disabled = false;
+                            }
+                            
+                            logToSection('connection', 'Authentication successful', 'success');
+                        }
+                    } else if (data.type === 'store' && connectionMode === 'websocket') {
+                        if (data.status === 'success') {
+                            logToSection('store', `Text stored successfully (ID: ${data.result.id})`, 'success');
+                        } else {
+                            logToSection('store', `Error: ${data.message}`, 'error');
+                        }
+                    } else if (data.type === 'search' && connectionMode === 'websocket') {
+                        if (data.status === 'success') {
+                            logToSection('search', `Found ${data.results.length} results`, 'success');
+                            logToSection('search', `Results: ${JSON.stringify(data.results, null, 2)}`, 'success');
+                        } else {
+                            logToSection('search', `Error: ${data.message}`, 'error');
+                        }
+                    }
+                });
+                
+                // Handle errors
+                ws.addEventListener('error', (event) => {
+                    logToSection('connection', 'WebSocket error: ' + event.message, 'error');
+                    connectionStatus.textContent = 'Error';
+                });
+                
+                // Connection closed
+                ws.addEventListener('close', (event) => {
+                    logToSection('connection', 'WebSocket connection closed', 'info');
+                    connectionStatus.textContent = 'Disconnected';
+                    connectBtn.disabled = false;
+                    disconnectBtn.disabled = true;
+                    storeBtn.disabled = true;
+                    searchBtn.disabled = true;
+                });
+            } catch (error) {
+                logToSection('connection', 'Failed to establish WebSocket connection: ' + error.message, 'error');
+            }
+        });
+        
+        // Disconnect button click handler
+        disconnectBtn.addEventListener('click', () => {
+            if (ws) {
+                ws.close();
+                ws = null;
+            }
+        });
+        
+        // Store button click handler
+        storeBtn.addEventListener('click', () => {
+            const text = document.getElementById('storeText').value.trim();
+            const tags = document.getElementById('storeTags').value.trim();
+            let jsonData = {};
+            
+            try {
+                const jsonStr = document.getElementById('storeJson').value.trim();
+                if (jsonStr) {
+                    jsonData = JSON.parse(jsonStr);
+                }
+            } catch (e) {
+                logToSection('store', 'Invalid JSON format: ' + e.message, 'error');
+                return;
+            }
+            
+            const provider = document.getElementById('storeProvider').value;
+            storeText(text, tags, jsonData, provider);
+        });
+        
+        // Search button click handler
+        searchBtn.addEventListener('click', () => {
+            const query = document.getElementById('searchQuery').value.trim();
+            const tags = document.getElementById('searchTags').value.trim();
+            const limit = parseInt(document.getElementById('searchLimit').value) || 5;
+            const provider = document.getElementById('searchProvider').value;
+            
+            searchText(query, tags, limit, provider);
+        });
+        
+        function logMessage(message, type = 'info', target = connectionLogDiv) {
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.innerHTML = message;
+            target.prepend(entry);
+        }
+
+
+        function logToSection(section, message, type = 'info') {
+            switch(section) {
+                case 'connection':
+                    logMessage(message, type, connectionLogDiv);
+                    break;
+                case 'store':
+                    logMessage(message, type, storeLogDiv);
+                    break;
+                case 'search':
+                    logMessage(message, type, searchLogDiv);
+                    break;
+                case 'all':
+                    logMessage(message, type, connectionLogDiv);
+                    logMessage(message, type, storeLogDiv);
+                    logMessage(message, type, searchLogDiv);
+                    break;
+                default:
+                    // nothing to do
+            }
+        }
+        document.querySelectorAll('.clear-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const targetId = btn.getAttribute('data-target');
+                const targetElement = document.getElementById(targetId);
+                if (targetElement) {
+                    targetElement.innerHTML = '';
+                }
+            });
+        });
+
+
+        document.querySelectorAll('input[name="connectionMode"]').forEach(radio => {
+            radio.addEventListener('change', function() {
+                connectionMode = this.value;
+                updateModeIndicators();
+                
+                // Disable/enable buttons based on connection mode
+                if (connectionMode === 'websocket') {
+                    storeBtn.disabled = !ws || ws.readyState !== WebSocket.OPEN;
+                    searchBtn.disabled = !ws || ws.readyState !== WebSocket.OPEN;
+                } else {
+                    storeBtn.disabled = false;
+                    searchBtn.disabled = false;
+                }
+                
+                logToSection('connection', `Connection mode switched to ${connectionMode.toUpperCase()}`, 'info');
+            });
+        });
+
+        // Mode switch handler
+        function updateModeIndicators() {
+            modeIndicators.forEach(indicator => {
+                indicator.textContent = connectionMode === 'http' ? '(HTTP req/resp)' : '(WebSocket)';
+            });
+        }
+        function initializeButtonState() {
+            // In HTTP mode, enable buttons immediately
+            if (connectionMode === 'http') {
+                storeBtn.disabled = false;
+                searchBtn.disabled = false;
+            } else {
+                // In WebSocket mode, buttons depend on connection state
+                storeBtn.disabled = !ws || ws.readyState !== WebSocket.OPEN;
+                searchBtn.disabled = !ws || ws.readyState !== WebSocket.OPEN;
+            }
+        }
+        updateModeIndicators();
+        initializeButtonState();
+        
+
+    </script>
+</body>
+</html>

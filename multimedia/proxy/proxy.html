@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Audio Stream Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 800px; margin: 0 auto; padding: 20px; }
+        .player { margin: 30px 0; }
+        .controls { margin: 20px 0; }
+        button { padding: 8px 16px; margin-right: 10px; }
+        .status { margin-top: 20px; padding: 10px; background-color: #f0f0f0; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <h1>Audio Stream Test</h1>
+    
+    <div class="player">
+        <h2>Audio Player</h2>
+        <audio id="audioPlayer" controls>
+            <source src="/afddbb10a6939/media/stream?file={{FILE}}" type="audio/mpeg">
+            Your browser does not support the audio element.
+        </audio>
+    </div>
+    
+    <div class="controls">
+        <button onclick="testConnection()">Test Connection</button>
+        <button onclick="testStream()">Test Stream</button>
+        <button onclick="reloadPlayer()">Reload Player</button>
+    </div>
+    
+    <div id="status" class="status">Status: Ready</div>
+    
+    <script>
+        function setStatus(message) {
+            document.getElementById('status').innerHTML = message;
+        }
+        
+        function testConnection() {
+            setStatus('Testing connection...');
+            fetch('/afddbb10a6939/ping')
+                .then(response => response.json())
+                .then(data => {
+                    setStatus(`Connection test: ${data.status} ${JSON.stringify(data.headers, null, 2)}`);
+                })
+                .catch(error => {
+                    setStatus(`Connection error: ${error.message}`);
+                });
+        }
+        
+        function testStream() {
+            setStatus('Testing stream...');
+            fetch('/afddbb10a6939/test-stream')
+                .then(response => {
+                    if (response.ok) {
+                        setStatus(`Stream test: Success! Status: ${response.status}`);
+                    } else {
+                        setStatus(`Stream test failed: ${response.status} ${response.statusText}`);
+                    }
+                })
+                .catch(error => {
+                    setStatus(`Stream error: ${error.message}`);
+                });
+        }
+        
+        function reloadPlayer() {
+            const player = document.getElementById('audioPlayer');
+            player.load();
+            setStatus('Player reloaded');
+        }
+    </script>
+</body>
+</html>

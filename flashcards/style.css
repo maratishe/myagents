@@ -1,0 +1,232 @@
+/* Custom scrollbar for scrollable areas */
+.overflow-y-auto::-webkit-scrollbar {
+    width: 6px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-track {
+    background: #f1f1f1;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb {
+    background: #cbd5e0;
+    border-radius: 3px;
+}
+
+.overflow-y-auto::-webkit-scrollbar-thumb:hover {
+    background: #a0aec0;
+}
+
+/* Ensure images maintain aspect ratio */
+.aspect-square {
+    aspect-ratio: 1 / 1;
+}
+
+/* Transitions for UI elements */
+.transition-opacity {
+    transition: opacity 0.2s ease-in-out;
+}
+
+/* Drag and drop styling */
+[draggable="true"] {
+    cursor: grab;
+}
+
+[draggable="true"]:active {
+    cursor: grabbing;
+}
+
+/* Card hover effects */
+.border-dashed {
+    border-style: dashed;
+}
+
+/* Japanese text support */
+textarea, .text-card {
+    font-family: "Hiragino Kaku Gothic Pro", "Meiryo", sans-serif;
+}
+
+/* Animation for processing state */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+
+/* styles for disabled images */
+.opacity-50 {
+  opacity: 0.5;
+}
+
+/* Style for the counter badge */
+.rounded-full {
+  border-radius: 9999px;
+}
+
+
+/* Add styles for the hide button */
+button.hover\:bg-gray-300:hover {
+  background-color: #d1d5db;
+}
+
+/* Truncate text properly */
+.w-60 {
+  width: 15rem;
+}
+
+/* Ensure buttons are clickable and don't trigger dragging */
+.flex .text-xs {
+  pointer-events: auto;
+  user-select: none;
+}
+
+
+
+.font-japanese {
+  font-family: "Hiragino Kaku Gothic Pro", "Meiryo", "MS PGothic", sans-serif;
+}
+
+/* Ensure the flashcard container has proper touch handling */
+[x-ref="flashcard"] {
+  touch-action: none;
+  user-select: none;
+  cursor: pointer;
+  transition: transform 0.3s ease;
+  min-height: 400px;
+}
+
+/* Animation for card transitions */
+@keyframes slideInRight {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes slideInLeft {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+.slide-in-right {
+  animation: slideInRight 0.3s forwards;
+}
+
+.slide-in-left {
+  animation: slideInLeft 0.3s forwards;
+}
+
+/* Focus styles for keyboard navigation */
+[tabindex]:focus {
+  outline: none;
+}
+
+/* Fix for mobile touch events */
+.no-scroll {
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+  height: 100%;
+}
+
+
+.text-selectable {
+  user-select: text;
+  cursor: text;
+  position: relative;
+  z-index: 1;
+}
+
+/* Style for highlighted text */
+.highlighted {
+  background-color: #ffff00;
+  border-radius: 2px;
+}
+
+/* Increase text size in flashcards */
+.text-2xl {
+  font-size: 1.75rem;
+  line-height: 2rem;
+}
+
+.text-6xl {
+  font-size: 4rem;
+  line-height: 1;
+}
+
+
+/* Style for quiz buttons */
+.w-16 {
+  width: 4rem;
+}
+
+.h-16 {
+  height: 4rem;
+}
+
+/* Larger counter in header */
+.text-lg {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+}
+
+/* Make the text in cards larger */
+.text-4xl {
+  font-size: 2.25rem;
+  line-height: 2.5rem;
+}
+
+/* Make the answer text in flashcards extra large */
+.text-6xl {
+  font-size: 4rem;
+  line-height: 1;
+}
+
+/* Answer feedback styling */
+.text-2xl {
+  font-size: 1.75rem;
+  line-height: 2rem;
+}
+
+
+
+/* Highlight styles */
+.highlight-blue {
+  background-color: transparent;
+  color: #2563eb; /* Blue 600 */
+  font-weight: 600;
+}
+
+.highlight-red {
+  background-color: transparent;
+  color: #dc2626; /* Red 600 */
+  font-weight: 600;
+}
+
+/* Ensure text is selectable */
+.text-selectable {
+  user-select: text;
+  cursor: text;
+  position: relative;
+  z-index: 1;
+  word-break: break-word;
+}
+
+/* Button animation */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}

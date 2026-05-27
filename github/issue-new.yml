@@ -1,0 +1,37 @@
+name: New Issue Handler
+
+on:
+  issues:
+    types: [opened]
+
+jobs:
+  welcome_message:
+    runs-on: ubuntu-latest
+
+    env:
+      PAT: ${{ secrets.PAT }}
+      WELCOME_SCRIPT_URL: ${{ vars.WELCOME_SCRIPT_URL }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v3
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install axios
+
+      - name: Post welcome message
+        run: |
+          echo "Posting welcome message to issue #${{ github.event.issue.number }}"
+          
+          # Download the welcome script
+          curl -L ${{ env.WELCOME_SCRIPT_URL }} -o issue_new.js
+          
+          # Run the script to post welcome message
+          node issue_new.js \
+            "${{ github.event.issue.number }}" \
+            "${{ github.repository }}"
